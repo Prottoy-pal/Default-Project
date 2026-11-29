@@ -40,8 +40,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 PROMPTS = Path(__file__).resolve().parent / "prompts"
 OLLAMA = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
+DEEPSEEK = os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
 FENCE = re.compile(r"```[A-Za-z0-9_+-]*[ \t]*\n(.*?)```", re.S)
 CONDITIONS = ("C1", "C2", "C3", "C4")
+PROVIDERS = ("local", "deepseek")
 
 
 def die(msg):
@@ -163,6 +165,54 @@ def ollama_generate(tag, prompt, seed):
     }
 
 
+# -------------------------------------------------------------- deepseek ----
+def deepseek_generate(model, prompt, seed):
+    """Call DeepSeek's OpenAI-compatible chat endpoint.
+
+    Hosted providers do not guarantee bit-reproducibility even at temperature
+    0 (GPU batching is nondeterministic), so `seed` is recorded for parity with
+    the local runner but not sent. The row still names the exact model, and the
+    prompt hash ties the output to the input.
+    """
+    key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
+    if not key:
+        die("DEEPSEEK_API_KEY is not set; the deepseek provider needs it.\n"
+            "  export DEEPSEEK_API_KEY=... before running")
+    payload = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.0,
+        "top_p": 1.0,
+        "max_tokens": 1200,
+        "stream": False,
+    }
+    started = time.monotonic()
+    req = urllib.request.Request(
+        DEEPSEEK + "/chat/completions",
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json",
+                 "Authorization": f"Bearer {key}"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=900) as resp:
+            d = json.load(resp)
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode(errors="replace")[:400]
+        die(f"DeepSeek API error {exc.code}: {body}")
+    wall_ms = int((time.monotonic() - started) * 1000)
+    choice = d["choices"][0]
+    usage = d.get("usage", {})
+    return {
+        "text": choice["message"]["content"],
+        "wall_ms": wall_ms,
+        "total_duration_ms": wall_ms,
+        "load_duration_ms": 0,
+        "prompt_eval_count": usage.get("prompt_tokens"),
+        "eval_count": usage.get("completion_tokens"),
+        "done_reason": choice.get("finish_reason"),
+    }
+
+
 # ---------------------------------------------------------------- scoring ---
 def run_score(scenario, config, condition, model_id, repeat, out):
     cmd = [
@@ -218,7 +268,8 @@ def main():
     ap = argparse.ArgumentParser(description="prompt -> extract -> execute -> row")
     ap.add_argument("--scenario", required=True)
     ap.add_argument("--model", required=True,
-                    help="local:<ollama-tag>, e.g. local:qwen2.5-coder:7b")
+                    help="local:<ollama-tag> or deepseek:<model>, "
+                         "e.g. local:qwen2.5-coder:7b, deepseek:deepseek-chat")
     ap.add_argument("--condition", default="C1", choices=CONDITIONS)
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--repeat", type=int, default=0,
@@ -238,10 +289,11 @@ def main():
     if not (scenario / "policy.yaml").is_file():
         die(f"not a scenario directory (no policy.yaml): {scenario}")
 
-    if not args.model.startswith("local:"):
-        die("only local:<ollama-tag> is implemented; hosted providers are a "
-            "separate change with their own provenance fields")
-    tag = args.model.split(":", 1)[1]
+    provider = args.model.split(":", 1)[0]
+    if provider not in PROVIDERS:
+        die(f"unknown provider {provider!r}; use one of {', '.join(PROVIDERS)} "
+            f"as a prefix, e.g. local:qwen2.5-coder:7b")
+    name = args.model.split(":", 1)[1] if ":" in args.model else args.model
 
     import yaml
     policy = yaml.safe_load((scenario / "policy.yaml").read_text(encoding="utf-8"))
@@ -260,7 +312,9 @@ def main():
     if os.geteuid() != 0:
         die("run with sudo: the scoring step needs namespaces and nftables")
 
-    info = model_digest(tag)
+    info = model_digest(name) if provider == "local" else {
+        "digest": "", "parameter_size": "", "quantization": "", "size_bytes": 0,
+    }
     out_dir = Path(args.out).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     work = out_dir / "_work"
@@ -292,8 +346,11 @@ def main():
             if args.condition == "C4" and rnd > 1:
                 prompt = compose("C4", base_prompt, previous=previous, failures=failures)
 
-            print(f"  round {rnd}: calling {tag} ...", end="", flush=True)
-            call = ollama_generate(tag, prompt, args.seed + repeat * 100 + rnd)
+            print(f"  round {rnd}: calling {name} ...", end="", flush=True)
+            if provider == "local":
+                call = ollama_generate(name, prompt, args.seed + repeat * 100 + rnd)
+            else:
+                call = deepseek_generate(name, prompt, args.seed + repeat * 100 + rnd)
             ruleset = extract(call["text"])
             print(f" {call['wall_ms']} ms, {len(ruleset)} chars of ruleset")
 
@@ -356,9 +413,9 @@ def main():
         final["condition"] = args.condition
         final["repeat"] = repeat
         final["model"] = {
-            "provider": "ollama",
-            "name": tag,
-            "tag": tag,
+            "provider": provider,
+            "name": name,
+            "tag": name,
             "temperature": 0.0,
             "top_p": 1.0,
             "seed": args.seed,
@@ -372,7 +429,11 @@ def main():
             "extracted_ruleset": last["extracted_ruleset"],
             "extraction": ("first fenced block" if FENCE.search(last["raw_output"])
                            else "whole message"),
-            "ollama": {"endpoint": OLLAMA, "version": ollama_version()},
+            "provider": {
+                "name": provider,
+                "endpoint": OLLAMA if provider == "local" else DEEPSEEK,
+                "version": ollama_version() if provider == "local" else "",
+            },
             "retrieval": retrieval,
             "rounds": rounds,
         }
