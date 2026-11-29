@@ -48,7 +48,7 @@ models:
       claim, not a fix for it.
 
   - slot: hosted-frontier
-    spec: deepseek:deepseek-chat
+    spec: deepseek:deepseek-v4-pro
     role: >
       Establishes the ceiling: if a frontier model also leaves the second
       family open, the defect is not a small-model artefact.
@@ -58,5 +58,6 @@ models:
       DEEPSEEK_API_KEY in the environment. Hosted runs are not
       bit-reproducible (GPU batching is nondeterministic even at temperature
       0), so the row records the model name and prompt hash rather than a
-      digest. `deepseek-reasoner` is the fallback name if the account serves a
-      different model.
+      digest. The exact API model id is confirmed against the account's error
+      response on the first smoke test; adjust here if the account serves a
+      different spelling.
