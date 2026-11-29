@@ -76,9 +76,26 @@ Three models minimum, at least one local and one hosted, on a **$0** budget:
 Record the exact tag, quantisation, provider, date, and price-per-call if not
 free. A model named only as "GPT" or "Llama" is not a result.
 
-Everything runs through a plain Python + `requests`/`openai`-compatible client.
-No agent framework, no orchestration layer — the pipeline has to be auditable
-by a reader who has never seen the code.
+### Providers
+
+`--model` is `<provider>:<name>`. Two are implemented:
+
+| Prefix | Endpoint | Credential |
+|---|---|---|
+| `local:<ollama-tag>` | Ollama at `OLLAMA_HOST` (default `127.0.0.1:11434`) | none |
+| `deepseek:<model>` | DeepSeek's OpenAI-compatible endpoint at `DEEPSEEK_BASE_URL` (default `api.deepseek.com`) | `DEEPSEEK_API_KEY` |
+
+The runner runs as root (it has to build namespaces for scoring), and `sudo`
+resets the environment, so the key must reach the root process. Either:
+
+```bash
+sudo DEEPSEEK_API_KEY=sk-... bash scripts/collect.sh --models deepseek:deepseek-v4-pro ...
+# or export it and run with sudo -E
+```
+
+A hosted run is not bit-reproducible (GPU batching is nondeterministic even at
+temperature 0), so its row records the model name and prompt hash rather than a
+digest; the seed is still recorded but not sent.
 
 ---
 
