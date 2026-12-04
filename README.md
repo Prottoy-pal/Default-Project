@@ -227,7 +227,7 @@ detail. When the two disagree, `pipeline.md` is newer.
 - [x] **Gate B** — oracle passes the expert and rejects known-bad configs (28 Nov 2026)
 - [x] **Benchmark** — 12 scenarios across 8 service families and a balanced 2×2 variant matrix (3 per cell); experts pass 100%
 - [x] **Model runner** — executed against `qwen2.5-coder:7b` (local Ollama)
-- [x] **Pilot** — 3 models: two local (mostly cannot produce loadable rulesets) and one hosted frontier (loads, yet fails IPv6 in 9 of 12 scenarios); report at [docs/pilot-report.md](docs/pilot-report.md)
+- [x] **Pilot** — 3 models. Local models mostly cannot produce loadable rulesets; a hosted frontier model loads yet fails IPv6 in 9/12, and one repair round fixes all 9. Report: [docs/pilot-report.md](docs/pilot-report.md)
 - [ ] Benchmark frozen at 32 scenarios
 - [ ] Full generation runs (C1–C4, 3 models × 3 repeats)
 - [ ] Analysis, figures, paper draft

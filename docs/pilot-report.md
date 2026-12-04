@@ -99,6 +99,32 @@ Three observations matter.
    it reliably. That inconsistency is itself a finding: a single sample cannot
    tell you whether a given configuration is safe.
 
+### Repair fixed every hosted failure — nine of nine
+
+C4 feeds the failing probes back and asks for one correction.
+
+| Condition | Parity | Load-failure | Defects |
+|---|---|---|---|
+| deepseek C1 | 25.0% (3/12) | 0% | B×1, C×1, D×2, E×6 |
+| deepseek C2 | 40.0% (4/10) | 16.7% | C×1, D×1, E×5 |
+| deepseek C4 | **100% (12/12)** | 0% | none |
+
+C4's first round reproduced the C1 failure rate exactly — nine of twelve cells
+failed — and the single repair round fixed **all nine**. It did not break a
+single cell that had passed.
+
+This is the mirror image of the local model. Repair cannot rescue a model that
+cannot parse (qwen went from 1/8 loadable to 0/8), but it repairs every
+behavioural failure of a model that can (deepseek went from 9/12 failing to
+0/12). RQ3's answer is therefore conditional on a precondition: **execution
+feedback works once the first attempt is executable, and not before.**
+
+One caveat is itself evidence. The hosted model is not bit-reproducible, so
+C4 round 1 is not identical to the C1 run: scenarios 11 and 12 passed under C1
+and failed C4 round 1. The same prompt and model produced different policies on
+different draws. A single sample per cell is not enough, and the three-repeat
+matrix is the next requirement, not a nicety.
+
 ## What this means
 
 - **Syntax failure is a separate phenomenon and must be reported separately.**
@@ -115,6 +141,9 @@ Three observations matter.
   cells, but the intervals overlap heavily at n=12, and C2 produced two new
   syntax failures. Telling the model "do this for both families" is not the
   same as it knowing how.
+- **Repair works only after the syntax problem is solved.** C4 fixed every
+  hosted failure (9/9) and none of the local ones (0/7 syntax errors). The
+  intervention's value depends on a precondition the weak models do not meet.
 
 ## Limitations
 
@@ -127,9 +156,10 @@ Three observations matter.
 
 ## Next steps
 
-1. Run three repeats per cell, so parity gets an interval that reflects model
-   variance rather than only sample size.
-2. Run C4 on the hosted model — it loads, so repair is now in the regime it was
-   designed for, and the question is whether feedback fixes E, C or D.
-3. Add C3 (documentation retrieval) once the corpus exists.
-4. Freeze and publish the dataset.
+1. Run three repeats per cell. The C1-versus-C4-round-1 disagreement on two
+   scenarios proves that one sample is not enough.
+2. Add C3 (documentation retrieval) once the corpus exists, to compare a
+   documentation intervention with the feedback intervention.
+3. Freeze and publish the dataset.
+4. Consider a weaker hosted model, to find where the "repair only works if it
+   loads" boundary actually sits.

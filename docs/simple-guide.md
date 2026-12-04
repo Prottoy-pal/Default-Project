@@ -106,14 +106,15 @@ is measuring nothing.
 
 ## 6. What happens next
 
-The smoke test and the first pilot are both done, and the pilot changed the
-story: the small local models could barely produce a valid file, but a hosted
-frontier model does — and still fails the second family most of the time.
+The smoke test, the first pilot, and the repair test are all done. The story
+they tell: the small local models could barely produce a valid file, a hosted
+frontier model does — and still fails the second family most of the time — but
+when that model is shown exactly what failed and asked to try again, it fixes
+every case.
 
-So the next steps are: repeat each scenario several times (one answer is not
-enough), ask the strong model to repair its own failures (C4, now that it
-produces files the repair can act on), and add the documentation condition.
-That is gate **D**, where this stops being a plan and starts being a finding.
+The next step is repetition: run each scenario several times, because the
+hosted model gave different answers on different draws. That is gate **D**,
+where this stops being a plan and starts being a finding.
 
 ---
 

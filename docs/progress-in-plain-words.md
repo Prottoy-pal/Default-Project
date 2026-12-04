@@ -189,6 +189,23 @@ was strong enough to produce a valid file. The small model never got far enough
 to show them. That is why the benchmark needs a strong model as well as a weak
 one.
 
+### And then we let it try again
+
+We did something simple: we showed the strong AI exactly which doors had
+failed, and asked it to have another go.
+
+It fixed every single one. Nine broken houses became nine correct ones, and it
+did not break any house that was already right.
+
+That is the encouraging result — but notice the catch. It only worked because
+the strong AI could write a valid file in the first place. When we tried the
+same "try again" with the small laptop AI, it made things **worse**: it could
+not see that its file was broken, so pointing at the error did not help.
+
+The lesson fits on one line: *showing a model its mistakes works once the model
+can produce something to correct.* Before that, it cannot use the feedback at
+all.
+
 ---
 
 ## 6. Where we are right now
@@ -200,7 +217,8 @@ one.
 | Twelve scenarios written | Done — all answer keys + correct examples |
 | Small AI tested | Done — mostly could not write a valid file at all |
 | Strong AI tested | Done — valid files, but the second door failed 9 of 12 times |
-| Written up | First pilot report done; full three-repeat study next |
+| "Try again" conversation | Done — the strong AI fixed all 9; the weak AI got worse |
+| Written up | Pilot report done; full three-repeat study next |
 
 ---
 
