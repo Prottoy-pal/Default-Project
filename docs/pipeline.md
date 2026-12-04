@@ -323,7 +323,7 @@ hours, not the end of a tired evening.
 | Scenario experts | **8 of 8 pass 100%** (01: 37/37 … 08: 35/35), both families |
 | Phase 1 harness code | **executed and hardened** — see the instrument notes below |
 | Model runner | **executed** against `qwen2.5-coder:7b` (local, Ollama) |
-| Pilot dataset | **done** — 3 models; hosted frontier loads, fails IPv6 9/12 (`docs/pilot-report.md`) |
+| Pilot dataset | **done** — 3 models; hosted frontier loads but fails IPv6 9/12, and C4 repairs all 9 (`docs/pilot-report.md`) |
 
 ### What executing the first model cell changed about the harness
 
