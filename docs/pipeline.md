@@ -323,7 +323,7 @@ hours, not the end of a tired evening.
 | Scenario experts | **8 of 8 pass 100%** (01: 37/37 … 08: 35/35), both families |
 | Phase 1 harness code | **executed and hardened** — see the instrument notes below |
 | Model runner | **executed** against `qwen2.5-coder:7b` (local, Ollama) |
-| Pilot dataset | **done** — 3 models; hosted frontier loads but fails IPv6 9/12, and C4 repairs all 9 (`docs/pilot-report.md`) |
+| Pilot dataset | **done** — 3 models × 3 repeats; hosted C1 27.8% parity, C4 100% (36/36) — `docs/pilot-report.md` |
 
 ### What executing the first model cell changed about the harness
 
@@ -345,7 +345,8 @@ four were fixed before the pilot was trusted:
 
 The full account is in `docs/notes/pilot-01-instrument.md`.
 
-**Next action:** C4 repair on the hosted model (it loads, so repair is now in
-the regime it was designed for), then three repeats per cell for Gate D. The
-hosted pilot found classes C and D — the two this project is about — which the
-local models could never reach because they did not produce loadable rulesets.
+**Gate D is met.** Three models × three repeats are recorded: the hosted model
+parity is 27.8% under plain prompting and 100% after one repair round, and the
+two novel classes (C and D) appeared only once the model was strong enough to
+produce loadable rulesets. **Next:** build the C3 retrieval corpus, then extend
+the benchmark toward the full 32-scenario design.

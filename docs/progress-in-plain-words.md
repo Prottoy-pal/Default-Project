@@ -164,22 +164,26 @@ refused to read 13 of its 16 attempts (a backslash copied from a manual). So we
 turned on a much stronger AI, running through a hosted service.
 
 It wrote valid instructions almost every time. **And it still left the second
-door unguarded in nine of twelve houses.**
+door unguarded in 26 of 36 attempts.**
 
-What went wrong, in house words:
+We asked it to do each house three times, so the numbers are steadier now. Ten
+of the thirty-six attempts were completely correct. The other twenty-six failed,
+most often in the same ways:
 
-| How many houses | What happened |
+| How many attempts | What happened |
 |---|---|
-| 6 | the new door's doorbell was broken — nobody could use the new door |
-| 2 | a stranger walked in the new door — the guard's "keep out" only covered the old door |
+| 18 | the new door's doorbell was broken — nobody could use the new door |
+| 7 | a stranger walked in the new door — the guard's "keep out" only covered the old door |
+| 3 | the guard was too strict on the new door — the owner was locked out |
 | 1 | the guard watched only the old door |
-| 1 | the guard was too strict on the new door — the owner was locked out |
-| 3 | nothing — those houses were correct |
+
+(One attempt can fail in more than one way, so these do not add up to 26.)
 
 Two things matter here.
 
-First, **the strong AI can do it** — three houses were perfect, on both tries.
-It just doesn't do it reliably. That is a different and more worrying finding
+First, **the strong AI can do it** — ten attempts were perfect, and several
+houses came out right every single time. It just doesn't do it reliably, and it
+failed most houses every time. That is a different and more worrying finding
 than "small models are bad": it means a single well-written firewall proves
 nothing about the next one.
 
@@ -194,8 +198,9 @@ one.
 We did something simple: we showed the strong AI exactly which doors had
 failed, and asked it to have another go.
 
-It fixed every single one. Nine broken houses became nine correct ones, and it
-did not break any house that was already right.
+It fixed every single one. Of the thirty-six attempts, the first try already
+passed thirteen; the other twenty-three failed, and the retry fixed **all
+twenty-three**. It did not break a single attempt that was already right.
 
 That is the encouraging result — but notice the catch. It only worked because
 the strong AI could write a valid file in the first place. When we tried the
@@ -216,8 +221,8 @@ all.
 | The test can pass a correct answer and fail six broken ones | Done and proven |
 | Twelve scenarios written | Done — all answer keys + correct examples |
 | Small AI tested | Done — mostly could not write a valid file at all |
-| Strong AI tested | Done — valid files, but the second door failed 9 of 12 times |
-| "Try again" conversation | Done — the strong AI fixed all 9; the weak AI got worse |
+| Strong AI tested (3 tries per house) | Done — valid files, but the second door failed 26 of 36 attempts |
+| "Try again" conversation | Done — the strong AI fixed all 23 failures; the weak AI got worse |
 | Written up | Pilot report done; full three-repeat study next |
 
 ---

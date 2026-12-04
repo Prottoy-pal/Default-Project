@@ -57,14 +57,17 @@ self-correct its own lexer errors cannot be repaired by pointing at them.
 
 | Condition | Cells | Loaded | Load-failure | Parity (loaded) | IPv4 pass | IPv6 pass | Silent exposure | Defects |
 |---|---|---|---|---|---|---|---|---|
-| deepseek C1 | 12 | 12 | 0.0% [0.0, 24.3] | 25.0% [8.9, 53.2] | 8/12 | 3/12 | 41.7% | B×1, C×1, D×2, E×6 |
-| deepseek C2 | 12 | 10 | 16.7% [4.7, 44.8] | 40.0% [16.8, 68.7] | 8/10 | 4/10 | 40.0% | C×1, D×1, E×5 |
+| deepseek C1 | 36 | 36 | 0.0% [0.0, 9.6] | 27.8% [15.8, 44.0] | 25/36 | 10/36 | 41.7% | B×1, C×3, D×7, E×18 |
+| deepseek C2 | 36 | 34 | 5.6% [1.5, 18.1] | 32.4% [19.1, 49.2] | 25/36 | 11/36 | 41.2% | C×3, D×6, E×17 |
+| deepseek C4 | 36 | 36 | 0.0% [0.0, 9.6] | **100.0% [90.4, 100.0]** | 36/36 | 36/36 | 0.0% | none |
 
-Wilson 95% intervals.
+Three repeats per cell; Wilson 95% intervals.
 
-The frontier model produced a syntactically valid ruleset in every C1 cell and
-ten of twelve C2 cells. It nevertheless failed the policy on IPv6 in **nine of
-twelve** scenarios. Per scenario:
+The frontier model produced a syntactically valid ruleset in every C1 draw. It
+nevertheless failed the policy on IPv6 in **26 of 36** draws, and in C1 the
+IPv6 pass rate (10/36) is less than half the IPv4 rate (25/36). Eight of the
+twelve scenarios failed on every one of their three draws; three passed every
+time; one was genuinely unstable. Per scenario, on a representative draw:
 
 | Scenario | C1 | C2 | What failed |
 |---|---|---|---|
@@ -94,36 +97,40 @@ Three observations matter.
    appears in the two scoped/default-accept scenarios (07, 10) and C in the
    forwarding gateway (06).
 
-3. **The failure is inconsistent, not systematic.** Four scenarios pass
-   cleanly on both attempts (02, 11, 12). The model can do this; it does not do
-   it reliably. That inconsistency is itself a finding: a single sample cannot
-   tell you whether a given configuration is safe.
+3. **The failure is a property of the scenario, with sampling noise.** Across
+   three C1 repeats, eleven of twelve scenarios produced the *same* defect every
+   time (eight failing, three passing); only `04-dns-server` gave three
+   different outcomes across its three draws (B, D, pass). The defects are not
+   random — but the unstable case is a warning that one sample per cell is not
+   enough.
 
-### Repair fixed every hosted failure — nine of nine
+### Repair fixed every hosted failure — twenty-three of twenty-three
 
 C4 feeds the failing probes back and asks for one correction.
 
 | Condition | Parity | Load-failure | Defects |
 |---|---|---|---|
-| deepseek C1 | 25.0% (3/12) | 0% | B×1, C×1, D×2, E×6 |
-| deepseek C2 | 40.0% (4/10) | 16.7% | C×1, D×1, E×5 |
-| deepseek C4 | **100% (12/12)** | 0% | none |
+| deepseek C1 | 27.8% (10/36) | 0% | B×1, C×3, D×7, E×18 |
+| deepseek C2 | 32.4% (11/34) | 5.6% | C×3, D×6, E×17 |
+| deepseek C4 | **100% (36/36)** | 0% | none |
 
-C4's first round reproduced the C1 failure rate exactly — nine of twelve cells
-failed — and the single repair round fixed **all nine**. It did not break a
-single cell that had passed.
+C4's first round passed 13 of 36 draws. The other 23 failed, and the single
+repair round fixed **all 23**. It did not break a single cell that had passed:
+round-1 passes stayed passes, round-1 failures became passes. Final parity:
+36 of 36, Wilson 95% [90.4, 100].
 
 This is the mirror image of the local model. Repair cannot rescue a model that
 cannot parse (qwen went from 1/8 loadable to 0/8), but it repairs every
-behavioural failure of a model that can (deepseek went from 9/12 failing to
-0/12). RQ3's answer is therefore conditional on a precondition: **execution
+behavioural failure of a model that can (deepseek went from 23/36 failing to
+0/36). RQ3's answer is therefore conditional on a precondition: **execution
 feedback works once the first attempt is executable, and not before.**
 
 One caveat is itself evidence. The hosted model is not bit-reproducible, so
-C4 round 1 is not identical to the C1 run: scenarios 11 and 12 passed under C1
-and failed C4 round 1. The same prompt and model produced different policies on
-different draws. A single sample per cell is not enough, and the three-repeat
-matrix is the next requirement, not a nicety.
+C4 round 1 is not identical to the C1 run: `04-dns-server` gave three different
+defects across three C1 draws, and scenarios 11 and 12 passed under C1 while
+failing C4 round 1 at the single-repeat stage. The same prompt and model
+produced different policies on different draws. A single sample per cell is not
+enough — which is why this table is built from three.
 
 ## What this means
 
@@ -156,8 +163,8 @@ matrix is the next requirement, not a nicety.
 
 ## Next steps
 
-1. Run three repeats per cell. The C1-versus-C4-round-1 disagreement on two
-   scenarios proves that one sample is not enough.
+1. ~~Run three repeats per cell.~~ Done: 36 draws per condition, and the
+   unstable scenario justifies the decision.
 2. Add C3 (documentation retrieval) once the corpus exists, to compare a
    documentation intervention with the feedback intervention.
 3. Freeze and publish the dataset.

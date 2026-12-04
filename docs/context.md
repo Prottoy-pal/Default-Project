@@ -300,7 +300,7 @@ which expand to 37 checks across two families, and it already states, in
 | Scenarios 01–08 (all eight service families) | **written and validated** · experts pass 100% |
 | `generate/run_models.py` + C3 retrieval baseline | **written and executed** against `qwen2.5-coder:7b` (local Ollama) |
 | `scripts/analyze.py` (Wilson interval) | **written and run** — see `docs/pilot-report.md` |
-| Pilot dataset | **done** — 3 models; hosted loads but fails IPv6 9/12, and one repair round fixes all 9 |
+| Pilot dataset | **done** — 3 models × 3 repeats; hosted parity 27.8% (26/36 IPv6 failures) and C4 100% (36/36) |
 
 A model has now been prompted, and the first result was two things worth
 recording before any number: the runner works, and the instrument needed four
