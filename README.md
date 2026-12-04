@@ -4,7 +4,7 @@
 
 `Status: Stage 2 — implementation + pilot` · `Cost: $0` · `Lab: local, isolated` · `License: MIT`
 
-**New here?** [docs/simple-guide.md](docs/simple-guide.md) explains the project in plain words. [docs/context.md](docs/context.md) is the whole project in one file — problem, gap, design, current state, next steps.
+**New here?** [docs/simple-guide.md](docs/simple-guide.md) explains the project in plain words. [docs/results-in-plain-words.md](docs/results-in-plain-words.md) is the results in one page. [docs/context.md](docs/context.md) is the whole project in one file — problem, gap, design, current state, next steps.
 
 ---
 
@@ -121,6 +121,7 @@ Defects **C** and **D** are the novel ones. They survive every rule-counting che
 ├── README.md                  ← you are here
 ├── docs/
 │   ├── simple-guide.md        the project in plain words — best first read
+│   ├── results-in-plain-words.md   the findings in one page, no jargon
 │   ├── progress-in-plain-words.md  what has been built so far, for any reader
 │   ├── context.md             the whole project in one file — technical briefing
 │   ├── setup-wsl.md           Windows → WSL2 → Ubuntu, step by step
