@@ -83,19 +83,23 @@ free. A model named only as "GPT" or "Llama" is not a result.
 | Prefix | Endpoint | Credential |
 |---|---|---|
 | `local:<ollama-tag>` | Ollama at `OLLAMA_HOST` (default `127.0.0.1:11434`) | none |
-| `deepseek:<model>` | DeepSeek's OpenAI-compatible endpoint at `DEEPSEEK_BASE_URL` (default `api.deepseek.com`) | `DEEPSEEK_API_KEY` |
+| `opencode:<model>` | OpenCode Go at `OPENCODE_BASE_URL` (default `https://opencode.ai/inference/go`) | `OPENCODE_API_KEY`, or `/root/.opencode_key` |
 
 The runner runs as root (it has to build namespaces for scoring), and `sudo`
-resets the environment, so the key must reach the root process. Either:
+resets the environment, so the key must reach the root process. The dependable
+path is the file:
 
 ```bash
-sudo DEEPSEEK_API_KEY=sk-... bash scripts/collect.sh --models deepseek:deepseek-v4-pro ...
-# or export it and run with sudo -E
+sudo install -m 600 /dev/stdin /root/.opencode_key <<< 'oc_sk_...'
+sudo bash scripts/collect.sh --models opencode:deepseek-v4.1-flash ...
 ```
 
-A hosted run is not bit-reproducible (GPU batching is nondeterministic even at
-temperature 0), so its row records the model name and prompt hash rather than a
-digest; the seed is still recorded but not sent.
+OpenCode Go routes a request to the subscription only when it looks like a
+coding agent, so the runner sends a `User-Agent` and a stable
+`x-opencode-session`; without them the same model is billed to the console
+balance instead. A hosted run is not bit-reproducible (GPU batching is
+nondeterministic even at temperature 0), so its row records the model name and
+prompt hash rather than a digest.
 
 ---
 

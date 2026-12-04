@@ -40,10 +40,14 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 PROMPTS = Path(__file__).resolve().parent / "prompts"
 OLLAMA = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
-DEEPSEEK = os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
+# OpenCode Go gateway. The credential is an OpenCode key (oc_sk_...), not a
+# DeepSeek one: Go routes by a stable session id and a coding-agent user agent,
+# so a request that omits either is billed to the console balance instead.
+OPENCODE = os.environ.get("OPENCODE_BASE_URL", "https://opencode.ai/inference/go")
+OPENCODE_KEY_FILES = (Path("/root/.opencode_key"), Path.home() / ".opencode_key")
 FENCE = re.compile(r"```[A-Za-z0-9_+-]*[ \t]*\n(.*?)```", re.S)
 CONDITIONS = ("C1", "C2", "C3", "C4")
-PROVIDERS = ("local", "deepseek")
+PROVIDERS = ("local", "opencode")
 
 
 def die(msg):
@@ -165,51 +169,83 @@ def ollama_generate(tag, prompt, seed):
     }
 
 
-# -------------------------------------------------------------- deepseek ----
-def deepseek_generate(model, prompt, seed):
-    """Call DeepSeek's OpenAI-compatible chat endpoint.
+# -------------------------------------------------------------- opencode ----
+def opencode_key():
+    """The OpenCode key, from the environment or a root-only file.
 
-    Hosted providers do not guarantee bit-reproducibility even at temperature
-    0 (GPU batching is nondeterministic), so `seed` is recorded for parity with
-    the local runner but not sent. The row still names the exact model, and the
-    prompt hash ties the output to the input.
+    The runner executes as root (it has to build namespaces), and sudo resets
+    the environment, so a file is the dependable path. The key is never written
+    into the repository.
     """
-    key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
-    if not key:
-        die("DEEPSEEK_API_KEY is not set; the deepseek provider needs it.\n"
-            "  export DEEPSEEK_API_KEY=... before running")
+    for var in ("OPENCODE_API_KEY", "DEEPSEEK_API_KEY"):
+        value = os.environ.get(var, "").strip()
+        if value:
+            return value
+    for path in OPENCODE_KEY_FILES:
+        try:
+            if path.is_file():
+                value = path.read_text(encoding="utf-8").strip()
+                if value:
+                    return value
+        except OSError:
+            continue
+    die("no OpenCode key found. Set OPENCODE_API_KEY, or write the key to "
+        "/root/.opencode_key (chmod 600).")
+
+
+def opencode_generate(model, prompt, session_id):
+    """Call an OpenCode Go model on the OpenAI-compatible endpoint.
+
+    Go routes a request to the subscription only when it looks like a coding
+    agent: a real user agent and a stable `x-opencode-session`. Without them the
+    same model is billed to the console balance, which is a different (and
+    possibly empty) pot of money.
+
+    Hosted models are not bit-reproducible even at temperature 0, so no seed is
+    sent; the row records the model name and prompt hash instead.
+    """
+    key = opencode_key()
     payload = {
         "model": model,
         "messages": [{"role": "user", "content": prompt}],
         "temperature": 0.0,
         "top_p": 1.0,
-        "max_tokens": 1200,
+        # A reasoning model spends tokens before the answer; 1200 was enough
+        # for the local models and is not enough here.
+        "max_tokens": 8000,
         "stream": False,
     }
     started = time.monotonic()
     req = urllib.request.Request(
-        DEEPSEEK + "/chat/completions",
+        OPENCODE + "/openai/v1/chat/completions",
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json",
-                 "Authorization": f"Bearer {key}"},
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {key}",
+            "User-Agent": "half-a-firewall/1.0",
+            "x-opencode-session": session_id,
+        },
     )
     try:
         with urllib.request.urlopen(req, timeout=900) as resp:
             d = json.load(resp)
     except urllib.error.HTTPError as exc:
         body = exc.read().decode(errors="replace")[:400]
-        die(f"DeepSeek API error {exc.code}: {body}")
+        die(f"OpenCode API error {exc.code}: {body}")
     wall_ms = int((time.monotonic() - started) * 1000)
     choice = d["choices"][0]
     usage = d.get("usage", {})
+    message = choice.get("message", {})
     return {
-        "text": choice["message"]["content"],
+        "text": message.get("content") or "",
         "wall_ms": wall_ms,
         "total_duration_ms": wall_ms,
         "load_duration_ms": 0,
         "prompt_eval_count": usage.get("prompt_tokens"),
         "eval_count": usage.get("completion_tokens"),
         "done_reason": choice.get("finish_reason"),
+        "reasoning": message.get("reasoning_content") or "",
+        "billing": (usage.get("opencode") or {}).get("billing_source", ""),
     }
 
 
@@ -268,8 +304,8 @@ def main():
     ap = argparse.ArgumentParser(description="prompt -> extract -> execute -> row")
     ap.add_argument("--scenario", required=True)
     ap.add_argument("--model", required=True,
-                    help="local:<ollama-tag> or deepseek:<model>, "
-                         "e.g. local:qwen2.5-coder:7b, deepseek:deepseek-chat")
+                    help="local:<ollama-tag> or opencode:<model>, "
+                         "e.g. local:qwen2.5-coder:7b, opencode:deepseek-v4.1-flash")
     ap.add_argument("--condition", default="C1", choices=CONDITIONS)
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--repeat", type=int, default=0,
@@ -350,7 +386,8 @@ def main():
             if provider == "local":
                 call = ollama_generate(name, prompt, args.seed + repeat * 100 + rnd)
             else:
-                call = deepseek_generate(name, prompt, args.seed + repeat * 100 + rnd)
+                session_id = f"hf-{policy['id']}-{args.condition}-r{repeat}-g{rnd}"
+                call = opencode_generate(name, prompt, session_id)
             ruleset = extract(call["text"])
             print(f" {call['wall_ms']} ms, {len(ruleset)} chars of ruleset")
 
@@ -379,6 +416,8 @@ def main():
                     "prompt_eval_count": call["prompt_eval_count"],
                     "eval_count": call["eval_count"],
                     "done_reason": call["done_reason"],
+                    "reasoning": call.get("reasoning", ""),
+                    "billing": call.get("billing", ""),
                 },
             })
             row_path.unlink(missing_ok=True)
@@ -431,7 +470,7 @@ def main():
                            else "whole message"),
             "provider": {
                 "name": provider,
-                "endpoint": OLLAMA if provider == "local" else DEEPSEEK,
+                "endpoint": OLLAMA if provider == "local" else OPENCODE,
                 "version": ollama_version() if provider == "local" else "",
             },
             "retrieval": retrieval,
