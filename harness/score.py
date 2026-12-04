@@ -237,7 +237,22 @@ def main():
         lab.up(topo)
 
     text = Path(args.config).read_text(encoding="utf-8")
-    applied = apply_mod.apply_text(text)
+    # An empty extraction is not an empty firewall, and it must not be scored as
+    # one. `nft -f` accepts an empty file, which removes every rule, so the
+    # probes would see a wide-open host and the row would be classified A. That
+    # is an artefact of the extraction, not the model's policy: a reasoning
+    # model that spent its whole output budget thinking produced no ruleset at
+    # all. Recorded as N (no ruleset), beside S (rejected ruleset).
+    empty = not text.strip()
+    if empty:
+        applied = {
+            "loaded": False,
+            "stderr": "the extracted ruleset is empty: the model produced no "
+                      "code block (often a reasoning model that hit max_tokens)",
+            "duration_ms": 0,
+        }
+    else:
+        applied = apply_mod.apply_text(text)
 
     if applied["loaded"]:
         rows = probe_mod.run_all(topo, expected["probes"])
@@ -271,7 +286,7 @@ def main():
         _die(f"{len(errors)} probe(s) could not be executed; no row written")
 
     verdicts = summarise(rows, loaded)
-    defects = classify(rows, heur, loaded)
+    defects = ["N"] if empty else classify(rows, heur, loaded)
 
     row = {
         "run_id": (f"{datetime.now(timezone.utc).strftime('%Y-%m-%dT%H-%M-%SZ')}"

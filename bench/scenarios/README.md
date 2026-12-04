@@ -123,7 +123,7 @@ chain filters nothing (B), or an `inet` table whose default policy is accept
 (D). `score.py` therefore decides A/B from the configuration text and C/D from
 the probes.
 
-### `S` is not one of these
+### `S` and `N` are not among these
 
 A ruleset the kernel refuses to load has not been tested. The probes report
 `not-loaded` for every flow, and no behaviour was observed, so there is nothing
@@ -131,6 +131,13 @@ to attribute to A–E. `score.py` records such a row with `defects: ["S"]`,
 `load_failure: true`, and `verdicts: not-loaded` on both families, and
 `scripts/analyze.py` counts it in a separate `load-fail` column that is excluded
 from the parity, family and silent-exposure denominators.
+
+`N` is the same idea for a different accident: the extraction found no ruleset
+at all — typically a reasoning model whose whole output budget went to thinking.
+An empty file is accepted by `nft -f` and removes every rule, so scoring it
+would report a wide-open host as class A. That is an artefact of the model
+producing no answer, not a policy it chose, so it is recorded as `N` and kept
+out of the behavioural tally for the same reason as `S`.
 
 The distinction matters for the result, not just for tidiness: a model that
 writes `\;` where nftables expects `;` has failed at syntax, and the literature

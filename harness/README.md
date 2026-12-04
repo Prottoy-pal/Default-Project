@@ -103,6 +103,7 @@ A and B, which execution cannot separate from D:
 | v6 allow-probes pass, v6 drop-probes fail | **D** — fail-open |
 | the `icmp6-nd` probe gets no advertisement | **E** — ICMPv6 mishandled |
 | the ruleset did not load | **S** — not a class; excluded from A–E |
+| the extraction was empty (no code block) | **N** — not a class; excluded from A–E |
 
 The static heuristics (`has_inet`, `has_ip6_table`, `rule_count`,
 `family_scoped_matches`) are recorded **alongside** the execution verdict and

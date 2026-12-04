@@ -210,9 +210,10 @@ def opencode_generate(model, prompt, session_id):
         "messages": [{"role": "user", "content": prompt}],
         "temperature": 0.0,
         "top_p": 1.0,
-        # A reasoning model spends tokens before the answer; 1200 was enough
-        # for the local models and is not enough here.
-        "max_tokens": 8000,
+        # A reasoning model spends tokens before the answer. The local models
+        # needed 1200; this one produced 8,000 tokens of reasoning and no answer
+        # at that cap, so the budget is raised well past the observed thinking.
+        "max_tokens": 32000,
         "stream": False,
     }
     started = time.monotonic()
