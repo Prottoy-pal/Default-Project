@@ -323,7 +323,7 @@ hours, not the end of a tired evening.
 | Scenario experts | **8 of 8 pass 100%** (01: 37/37 … 08: 35/35), both families |
 | Phase 1 harness code | **executed and hardened** — see the instrument notes below |
 | Model runner | **executed** against `qwen2.5-coder:7b` (local, Ollama) |
-| Pilot dataset | **done** — 8 scenarios × {C1, C2}; report at `docs/pilot-report.md` |
+| Pilot dataset | **done** — 3 models; hosted frontier loads, fails IPv6 9/12 (`docs/pilot-report.md`) |
 
 ### What executing the first model cell changed about the harness
 
@@ -345,6 +345,7 @@ four were fixed before the pilot was trusted:
 
 The full account is in `docs/notes/pilot-01-instrument.md`.
 
-**Next action:** C4 repair over the pilot cells (the pilot shows syntax
-failures are what mask C and D), then the remaining model slots and the full
-matrix. Twelve scenarios are now in place and gated.
+**Next action:** C4 repair on the hosted model (it loads, so repair is now in
+the regime it was designed for), then three repeats per cell for Gate D. The
+hosted pilot found classes C and D — the two this project is about — which the
+local models could never reach because they did not produce loadable rulesets.

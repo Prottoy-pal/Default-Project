@@ -157,39 +157,69 @@ A fuller account is in `docs/notes/pilot-01-instrument.md`.
 
 ---
 
-## 5. Where we are right now
+## 5. Then we tried a strong AI — and it still missed the second door
+
+The small laptop AI mostly could not even write the instructions: the computer
+refused to read 13 of its 16 attempts (a backslash copied from a manual). So we
+turned on a much stronger AI, running through a hosted service.
+
+It wrote valid instructions almost every time. **And it still left the second
+door unguarded in nine of twelve houses.**
+
+What went wrong, in house words:
+
+| How many houses | What happened |
+|---|---|
+| 6 | the new door's doorbell was broken — nobody could use the new door |
+| 2 | a stranger walked in the new door — the guard's "keep out" only covered the old door |
+| 1 | the guard watched only the old door |
+| 1 | the guard was too strict on the new door — the owner was locked out |
+| 3 | nothing — those houses were correct |
+
+Two things matter here.
+
+First, **the strong AI can do it** — three houses were perfect, on both tries.
+It just doesn't do it reliably. That is a different and more worrying finding
+than "small models are bad": it means a single well-written firewall proves
+nothing about the next one.
+
+Second, the two subtle mistakes this project is built to find — the owner
+locked out (C) and the stranger let in (D) — **appeared**, but only once the AI
+was strong enough to produce a valid file. The small model never got far enough
+to show them. That is why the benchmark needs a strong model as well as a weak
+one.
+
+---
+
+## 6. Where we are right now
 
 | Thing | State |
 |---|---|
 | The fake lab works on both address styles | Done and proven |
 | The test can pass a correct answer and fail six broken ones | Done and proven |
 | Twelve scenarios written | Done — all answer keys + correct examples |
-| The AI has been asked to answer | Yes — a first batch is running right now |
-| A written-up conclusion | Not yet — that is the next step |
-
-The first batch asks the AI two versions of each of the first eight questions
-(a plain version, and a version that reminds it to cover both doors). When it
-finishes, we count how often each door was left unguarded — and which of the
-five mistakes caused it.
+| Small AI tested | Done — mostly could not write a valid file at all |
+| Strong AI tested | Done — valid files, but the second door failed 9 of 12 times |
+| Written up | First pilot report done; full three-repeat study next |
 
 ---
 
-## 6. What happens next
+## 7. What happens next
 
-1. **Finish the batch** — get the first real numbers.
-2. **Count the results** — how often the AI forgot the second door, and how.
-3. **Write up the pilot** — what the numbers say and, just as important, what
-   they do not say yet.
-4. **Then** — the full run (more questions, more repeats, and two more ways of
-   helping the AI: giving it documentation, and telling it "this failed, try
-   again").
+1. **Repeat each question several times** — one answer per house is not enough
+   to know whether a failure is the model or the day.
+2. **Try the "fix it" conversation** with the strong AI — it now produces valid
+   files, so we can ask whether telling it what failed actually helps.
+3. **Give it documentation** (the retrieval condition) once we have the corpus.
+4. **Write the full report** — what the numbers say, and what they do not.
 
 ---
 
-## 7. If you remember one thing
+## 8. If you remember one thing
 
 We did not trust anyone's claim about whether AI-written firewalls protect both
 doors. We built a small house with two doors, an answer key, a correct example,
-and six broken ones — and then we made the AI actually answer at the door. The
-measuring is now under way, and the tool itself was already forced to admit four
-of its own mistakes before we trusted a single number.
+and six broken ones. We made a weak AI answer — it could not even write the
+instructions. We made a strong AI answer — it wrote them cleanly, and still left
+the second door unguarded most of the time. The tool claimed four of its own
+mistakes along the way, and we fixed them before trusting a single number.

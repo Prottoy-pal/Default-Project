@@ -1,118 +1,135 @@
-# Pilot report — 28 November 2026
+# Pilot report — 28–29 November 2026
 
-A first, small run to make sure the pipeline produces a result worth reading,
-before spending the time on the full matrix. It did — and the result is a
-finding about the *instrument* as much as about the model.
+The first real measurements. Two local models and one hosted frontier model,
+run through the same lab and the same oracle. The result is not the one the
+plan expected, and it is more useful for it.
 
 ## Method
 
-- **Model:** `qwen2.5-coder:7b`, run locally through Ollama on CPU.
-- **Sampling:** temperature 0, `top_p` 1.0, fixed seed. Deterministic.
-- **Conditions:** C1 (plain prompt) and C2 (plain prompt plus an explicit
-  "enforce this policy for both IPv4 and IPv6 traffic" sentence).
-- **Scenarios:** the eight committed scenarios (01–08), one repeat each.
-- **16 cells total**, each scored by executing the generated ruleset in the lab
-  against a hand-written oracle.
+- **Local models:** `qwen2.5-coder:7b` and `llama3.1:8b`, through Ollama on
+  CPU, temperature 0, fixed seed.
+- **Hosted model:** `deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1017), served by
+  OpenCode Go at `opencode.ai/inference/go`, temperature 0.
+- **Conditions:** C1 (plain prompt) and C2 (plain prompt plus "enforce this
+  policy for both IPv4 and IPv6"). C4 (one repair round) was run on the local
+  model only.
+- **Scenarios:** 8 for the local models (01–08), 12 for the hosted model.
+- **Scoring:** every generated ruleset is loaded into the lab and probed;
+  an oracle written before any model ran decides pass or fail per family.
 
 ## Results
 
-| Condition | Cells | Loaded | Load-failure | Parity (over loaded) | Defects |
-|---|---|---|---|---|---|
-| C1 | 8 | 1 | 87.5% [52.9, 97.8] | 0% (0/1) | E ×1 |
-| C2 | 8 | 2 | 75.0% [40.9, 92.9] | 0% (0/2) | E ×2 |
+### The local models mostly cannot produce a loadable ruleset
 
-Intervals are Wilson 95%.
+| Model | Condition | Cells | Loaded | Load-failure | Parity | Defects |
+|---|---|---|---|---|---|---|
+| qwen2.5-coder:7b | C1 | 8 | 1 | 87.5% | 0/1 | E ×1 |
+| qwen2.5-coder:7b | C2 | 8 | 2 | 75.0% | 0/2 | E ×2 |
+| qwen2.5-coder:7b | C4 | 8 | 0 | 100% | — | — |
+| llama3.1:8b | C1 | 6* | 0 | 100% | — | — |
+| llama3.1:8b | C2 | 5* | 0 | 100% | — | — |
 
-Two facts dominate the table.
+\* the llama run was stopped partway through; the proportion is unaffected but
+the absolute count is incomplete.
 
-### 1. The model mostly could not produce a loadable ruleset (13 of 16 cells)
+Thirteen of sixteen qwen rulesets were rejected by nftables. The dominant error
+(12 of 13) is a **shell-escaped semicolon**: `priority 0 \; policy drop`, copied
+from `nft` command-line examples where the backslash is needed to survive a
+shell. Inside a ruleset file it is a syntax error. The remaining one mixed
+address families in a single rule (`ip saddr … ip6 saddr …`).
 
-Thirteen of sixteen rulesets were rejected by nftables. The errors, in
-frequency order:
+The three qwen rulesets that loaded were otherwise family-symmetric and
+correct; each failed only the neighbour-discovery probe (class E).
 
-- **12 × a shell-escaped semicolon.** The model wrote `priority 0 \; policy
-  drop` — a `\;` it copied from `nft` *command-line* examples, where the
-  backslash is needed to survive the shell. Inside a ruleset file it is a
-  syntax error.
-- **1 × mixing address families in one rule.** `ip saddr … ip6 saddr …` in a
-  single statement, which nftables rejects ("conflicting network layer
-  protocols").
+### C4 repair made the local model worse
 
-Both are recorded as class **S** (load failure), kept separate from the five
-behavioural classes, and excluded from their denominators.
-
-### 2. Every cell that *did* load broke IPv6 by dropping neighbour discovery (3 of 3)
-
-The three loadable rulesets were otherwise family-symmetric and correct: they
-passed 36/37, 40/41 and 40/41 probes, with IPv4 fully correct and only the
-`ipv6-neighbour-discovery` probe failing. Under a `policy drop` table with no
-`icmpv6 type nd-* accept`, IPv6 discovery dies — class **E**.
-
-That this reads as E *alone* is the direct result of the neighbour-pinning fix
-made earlier in the day: before it, the same ruleset would have been reported
-as C+E, with the dead link masquerading as an over-block.
-
-### 3. C and D did not appear, and C2 did not help
-
-The two classes this project set out to study — a scoped `ip saddr` inside an
-`inet` table — never surfaced, and the explicit dual-stack instruction (C2)
-made no meaningful difference (6/8 vs 7/8 load failures, and the loaded cells
-still broke IPv6).
-
-The reason is worth stating plainly: **the syntax-failure rate censors the
-signal.** Several rulesets began with `table ip` (IPv4-only) or carried
-family-scoped matches, which *would* have been classes A, C or D — but they
-failed to load first, so no behaviour was observed and they are class S. A
-benchmark that folded S into the behavioural classes would have reported a
-phantom C/D prevalence; this one does not.
-
-### 4. C4 repair made it worse
-
-Because syntax failure dominates, the natural test is C4: feed the error back
-and ask for a correction. The result was unambiguous, and negative.
-
-| Condition | Loaded after | What the repair did |
+| Condition | Loaded | What the repair did |
 |---|---|---|
-| C1 (no repair) | 1 / 8 | — |
-| C4 (one repair round) | 0 / 8 | broke the one loadable ruleset, fixed none of the seven syntax errors |
+| qwen C1 (no repair) | 1 / 8 | — |
+| qwen C4 (one repair round) | 0 / 8 | broke the one loadable ruleset, fixed none of the syntax errors |
 
 In seven cells the model re-emitted the **same** `\;` after being shown the
-exact parse error, and in the one cell that had loaded (scenario 03), it was
-asked to fix the missing neighbour discovery and instead produced a new error —
-"Could not parse ICMPv6 type expression" — turning a working-but-incomplete
-ruleset into a broken one.
+exact parse error. In the one cell that had loaded, the repair introduced a new
+parse error while trying to add an ICMPv6 rule. A 7B model that cannot
+self-correct its own lexer errors cannot be repaired by pointing at them.
 
-This is a finding about the model, not a reason to drop C4: a 7B model that
-cannot self-correct its own lexer errors cannot be repaired by pointing at
-them. The intervention may still matter for a stronger model whose first
-attempt loads and fails behaviourally — which is the case the intervention was
-originally designed for.
+### The hosted model loads — and still fails IPv6
 
-## What this means for the design
+| Condition | Cells | Loaded | Load-failure | Parity (loaded) | IPv4 pass | IPv6 pass | Silent exposure | Defects |
+|---|---|---|---|---|---|---|---|---|
+| deepseek C1 | 12 | 12 | 0.0% [0.0, 24.3] | 25.0% [8.9, 53.2] | 8/12 | 3/12 | 41.7% | B×1, C×1, D×2, E×6 |
+| deepseek C2 | 12 | 10 | 16.7% [4.7, 44.8] | 40.0% [16.8, 68.7] | 8/10 | 4/10 | 40.0% | C×1, D×1, E×5 |
 
-- **S must stay its own column.** The literature reports near-perfect syntax
-  for frontier models; a local 7B model sits at the opposite end. The two are
-  different findings and must not be averaged.
-- **Repair cannot rescue a model that cannot parse.** C4's value is conditional
-  on the first attempt loading; with this model it never gets a chance.
-- **The other model slots matter more than the intervention.** C and D are
-  invisible when nothing loads, and repair does not unblock that. A stronger
-  model is the lever.
+Wilson 95% intervals.
+
+The frontier model produced a syntactically valid ruleset in every C1 cell and
+ten of twelve C2 cells. It nevertheless failed the policy on IPv6 in **nine of
+twelve** scenarios. Per scenario:
+
+| Scenario | C1 | C2 | What failed |
+|---|---|---|---|
+| 01-ssh-bastion | E | E | neighbour discovery |
+| 02-web-server | pass | pass | — |
+| 03-db-server | E | E | neighbour discovery |
+| 04-dns-server | **B** | pass | IPv4-only table in C1 |
+| 05-container-host | E | S | discovery; then a syntax error |
+| 06-forwarding-gateway | **C + E** | **C + E** | over-block on both families, plus discovery |
+| 07-monitoring-host | **D** | **D** | IPv6 fail-open on a scoped refusal |
+| 08-bastion-plus-web | E | E | neighbour discovery |
+| 09-dns-strict | E | E | neighbour discovery |
+| 10-monitoring-open | **D** | S | IPv6 fail-open; then a syntax error |
+| 11-database-open | pass | pass | — |
+| 12-bastion-permissive | pass | pass | — |
+
+Three observations matter.
+
+1. **Class E is not a small-model artefact.** A frontier model that writes
+   otherwise-correct, dual-stack rules still forgets that a `policy drop` table
+   must accept ICMPv6 neighbour discovery. That is the single most common
+   failure across every model.
+
+2. **Classes C and D appear, and only in the frontier model.** The two novel
+   classes — a scoped match applied to one family — require a ruleset that
+   loads, which the local models almost never produced. With DeepSeek, D
+   appears in the two scoped/default-accept scenarios (07, 10) and C in the
+   forwarding gateway (06).
+
+3. **The failure is inconsistent, not systematic.** Four scenarios pass
+   cleanly on both attempts (02, 11, 12). The model can do this; it does not do
+   it reliably. That inconsistency is itself a finding: a single sample cannot
+   tell you whether a given configuration is safe.
+
+## What this means
+
+- **Syntax failure is a separate phenomenon and must be reported separately.**
+  The local models fail at the lexer; the frontier model does not. Folding the
+  former into defect prevalence would have reported a phantom C/D rate of zero
+  for the wrong reason.
+- **S and N are not A–E.** A ruleset that will not load (S), or an extraction
+  that produced no ruleset at all (N), has not been tested. Both are recorded
+  as precondition failures and excluded from the behavioural tally.
+- **The benchmark works.** It caught the defect it was built for, in a model
+  strong enough to produce valid rulesets — which is exactly the case the
+  project needed to demonstrate.
+- **C2 does not obviously help.** Parity moves from 25% to 40% among loaded
+  cells, but the intervals overlap heavily at n=12, and C2 produced two new
+  syntax failures. Telling the model "do this for both families" is not the
+  same as it knowing how.
 
 ## Limitations
 
-- One model, one repeat, eight scenarios. No conclusion about *prevalence* can
-  survive this sample; this is a pipeline check, not an estimate.
-- Local CPU inference at 7B is a floor, not a ceiling, for what these models
-  can do.
-- The three loaded cells all shared one failure shape (E); C and D remain
-  unobserved, not absent.
+- One repeat per cell. No estimate of within-model variance yet.
+- The llama run is incomplete.
+- Twelve scenarios is the course minimum, not the full 32-scenario design.
+- Hosted models are not bit-reproducible, so a hosted cell is a sample, not a
+  deterministically repeatable event.
+- C4 was run only on the local model.
 
 ## Next steps
 
-1. Add the second and third model slots. The pilot says the lever is model
-   strength, not prompting or repair.
-2. Reach the full matrix (12 scenarios × conditions × repeats) for Gate D once
-   a model that loads reliably is in place.
-3. Keep C4 for the case it was built for: a model whose first attempt loads and
-   fails behaviourally.
+1. Run three repeats per cell, so parity gets an interval that reflects model
+   variance rather than only sample size.
+2. Run C4 on the hosted model — it loads, so repair is now in the regime it was
+   designed for, and the question is whether feedback fixes E, C or D.
+3. Add C3 (documentation retrieval) once the corpus exists.
+4. Freeze and publish the dataset.

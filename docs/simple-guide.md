@@ -44,7 +44,7 @@ Two things are proven, and they are the two that matter most.
 | **The test can fail** | **Passed 28 Nov** | A hand-written correct firewall scores 100%; the deliberately broken ones are caught with the right defect class |
 | **A model has written a firewall** | **Done** | `qwen2.5-coder:7b` ran locally; the first cell already exposed four harness bugs |
 | **The benchmark is complete** | **8 scenarios** | All eight service families, each with a 100%-passing hand-written reference |
-| **A dataset exists** | **First pilot done** | 8 scenarios × 2 conditions; the report is `docs/pilot-report.md` |
+| **A dataset exists** | **First pilot done** | 2 local + 1 hosted model, 12 scenarios × 2 conditions; report in `docs/pilot-report.md` |
 
 The second row is the one people skip. A test suite that has never rejected
 anything is a set of assertions that happen to pass — it might be checking
@@ -106,13 +106,14 @@ is measuring nothing.
 
 ## 6. What happens next
 
-The single-cell smoke test and the first pilot are both done. The pilot's
-clear message is that the model mostly fails at *syntax*, and the next step is
-to let it fix its own mistakes: condition C4 feeds the error back and asks for
-a correction.
+The smoke test and the first pilot are both done, and the pilot changed the
+story: the small local models could barely produce a valid file, but a hosted
+frontier model does — and still fails the second family most of the time.
 
-After that: the remaining model slots and the full three-repeat matrix. That
-is gate **D**, where this stops being a plan and starts being a finding.
+So the next steps are: repeat each scenario several times (one answer is not
+enough), ask the strong model to repair its own failures (C4, now that it
+produces files the repair can act on), and add the documentation condition.
+That is gate **D**, where this stops being a plan and starts being a finding.
 
 ---
 
